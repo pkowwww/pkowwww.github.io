@@ -1,0 +1,607 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pkowwww</title>
+<meta name="description" content="pkowwww — small desktop apps for linux: c, rust, zig.">
+<style>
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: #000;
+    color: #d6d6d6;
+    font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  #s {
+    height: 100vh;
+    overflow-y: auto;
+    padding: 22px 22px 48px;
+    white-space: pre-wrap;
+    word-break: break-word;
+    scrollbar-width: none;
+    box-sizing: border-box;
+  }
+  #s::-webkit-scrollbar { display: none; }
+  .ts  { color: #6e6e6e; }
+  .ok  { color: #3fb950; font-weight: bold; }
+  .sel { background: #d6d6d6; color: #000; }
+  .dim { color: #6e6e6e; }
+  .u   { color: #3fb950; font-weight: bold; }
+  .p   { color: #79c0ff; }
+  .dir { color: #79c0ff; font-weight: bold; }
+  .center { text-align: center; }
+  a { color: #79c0ff; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  a:focus-visible { outline: 1px dashed #79c0ff; }
+  .cursor { display: inline-block; animation: blink 1.1s steps(2, start) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  #hint {
+    position: fixed; right: 14px; bottom: 10px;
+    color: #555; font-size: 12px; font-family: inherit;
+    display: none;
+  }
+  body.booting #hint { display: block; }
+  #kbd {
+    position: fixed; top: 0; left: 0;
+    width: 1px; height: 1px; opacity: 0;
+    border: 0; padding: 0; background: transparent; color: transparent;
+  }
+  @media (max-width: 600px) { body { font-size: 11.5px; } }
+  @media (prefers-reduced-motion: reduce) { .cursor { animation: none; } }
+</style>
+</head>
+<body>
+
+<div id="s"></div>
+<input id="kbd" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="terminal input">
+<div id="hint">click = skip boot</div>
+
+<noscript>
+<pre>
+pkowwww — small desktop apps for linux (c, rust, zig)
+
+projects/
+  mangosnow — snow overlay for the mango compositor · c11
+  sundial   — desktop youtube music client · rust + svelte
+  zigram    — native telegram client on tdlib · pre-alpha
+  ferrolys  — minecraft launcher · rust + slint · early dev
+
+github: https://github.com/pkowwww
+(enable js to boot this site properly)
+</pre>
+</noscript>
+
+<script>
+(function () {
+  var s = document.getElementById('s');
+  var kbd = document.getElementById('kbd');
+  var hint = document.getElementById('hint');
+  var reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  var VER = '7.4-pkowwww';
+  var bootAt = Date.now();
+  var phase = 'grub';            // grub | kernel | init | login | shell | memtest | halted
+  var stage = 'login';           // login | password | shell
+  var timers = [];
+  var entries = ['pkowwww linux ' + VER, 'pkowwww linux ' + VER + ' (recovery mode)', 'memory test (memtest86+)'];
+  var sel = 0, cd = 5, auto = true;
+  var user = 'pkowwww', root = false, cwd = '~';
+  var hist = [], hi = 0;
+
+  var OPEN = {
+    github: 'https://github.com/pkowwww',
+    mangosnow: 'https://github.com/pkowwww/mangosnow',
+    sundial: 'https://github.com/pkowwww/sundial',
+    zigram: 'https://github.com/pkowwww/ZiGram',
+    ferrolys: 'https://github.com/pkowwww/FerroLys'
+  };
+
+  var PROJ = {
+    mangosnow: {
+      lines: ['snow overlay for the mango compositor, written in c11.', 'wind, drift and piles on windows and the ground. mit.'],
+      lic: 'mit — full text lives in the repo (try: open mangosnow)'
+    },
+    sundial: {
+      lines: ['desktop youtube music client: rust core + svelte ui on tauri v2.', 'tray, mpris media keys, global hotkeys, themes from the cover art. mit.'],
+      lic: 'mit — full text lives in the repo (try: open sundial)'
+    },
+    zigram: {
+      lines: ['native telegram client in zig: tdlib for the protocol, dear imgui + sdl3 gpu.', 'pre-alpha — expect dragons. apache-2.0.'],
+      lic: 'apache-2.0 — full text lives in the repo (try: open zigram)'
+    },
+    ferrolys: {
+      lines: ['minecraft launcher in rust + slint, material design 3, ru/en.', 'early development: it installs the game, launching is on the way. apache-2.0.'],
+      lic: 'apache-2.0 — full text lives in the repo (try: open ferrolys)'
+    }
+  };
+
+  var TREE_HTML =
+    '.\n' +
+    '├── whoami\n' +
+    '│   └── pkow · small desktop apps for linux (c, rust, zig)\n' +
+    '│\n' +
+    '├── projects/\n' +
+    '│   ├── <a href="' + OPEN.mangosnow + '">mangosnow</a>  · snow overlay for the mango compositor · c11\n' +
+    '│   ├── <a href="' + OPEN.sundial + '">sundial</a>    · desktop youtube music client · rust + svelte\n' +
+    '│   ├── <a href="' + OPEN.zigram + '">zigram</a>     · native telegram client on tdlib · pre-alpha\n' +
+    '│   └── <a href="' + OPEN.ferrolys + '">ferrolys</a>   · minecraft launcher · rust + slint · early dev\n' +
+    '│\n' +
+    '├── github/\n' +
+    '│   └── <a href="' + OPEN.github + '">github.com/pkowwww</a>\n' +
+    '│\n' +
+    '└── meta\n' +
+    '    └── one html file · fake kernel ' + VER + ' · tiny js · 2026';
+
+  function later(fn, ms) { timers.push(setTimeout(fn, ms || 0)); }
+  function clearTimers() { timers.forEach(clearTimeout); timers = []; }
+  function esc(x) { return String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function clear() { s.innerHTML = ''; }
+  function add(html) {
+    var d = document.createElement('div');
+    d.innerHTML = html || '&nbsp;';
+    s.appendChild(d);
+    s.scrollTop = s.scrollHeight;
+    return d;
+  }
+  function uptimeStr() {
+    var u = Math.floor((Date.now() - bootAt) / 1000);
+    var m = Math.floor(u / 60), sec = u % 60;
+    return 'up ' + (m ? m + 'm ' : '') + sec + 's';
+  }
+
+  function promptHTML() {
+    if (stage === 'login') return '<span class="ok">pkowwww login:</span> ';
+    if (stage === 'password') return '<span class="ok">password:</span> ';
+    return '<span class="u">' + esc(user) + '@tty1</span>:<span class="p">' + esc(cwd) + '</span>' + (root ? '# ' : '$ ');
+  }
+  function newInput() {
+    var d = document.createElement('div');
+    d.id = 'il';
+    d.innerHTML = promptHTML() + '<span id="buf"></span><span class="cursor">█</span>';
+    s.appendChild(d);
+    s.scrollTop = s.scrollHeight;
+    try { kbd.focus({ preventScroll: true }); } catch (e) { kbd.focus(); }
+    renderIL();
+  }
+  function renderIL() {
+    var il = document.getElementById('il');
+    if (!il) return;
+    var v = kbd.value;
+    var shown = (stage === 'password') ? '*'.repeat(v.length) : esc(v);
+    il.innerHTML = promptHTML() + shown + '<span class="cursor">█</span>';
+    s.scrollTop = s.scrollHeight;
+  }
+  function freezeIL(html) {
+    var il = document.getElementById('il');
+    var d = document.createElement('div');
+    d.innerHTML = html || '&nbsp;';
+    if (il) il.replaceWith(d); else s.appendChild(d);
+  }
+
+  function motd(recovery) {
+    clear();
+    add('Welcome to pkowwww linux ' + VER + ' (tty1)' + (recovery ? ' — recovery mode' : ''));
+    add('last login: dec 24 20:26 on tty1 (freshly renamed account)');
+    add('&nbsp;');
+    if (recovery) add('maintenance shell: everything works, nothing is actually broken.');
+    add('type <span class="ok">help</span> — or just <span class="ok">ls</span> around.');
+    add('&nbsp;');
+    document.body.classList.remove('booting');
+    stage = 'shell';
+    phase = 'shell';
+    newInput();
+  }
+
+  function skipBoot() {
+    clearTimers();
+    user = 'pkowwww'; root = false; kbd.value = '';
+    motd(false);
+  }
+
+  // ---------- grub ----------
+  function renderGrub() {
+    var L = [];
+    L.push('<div class="center">GNU GRUB  version 2.12</div>');
+    L.push('');
+    for (var i = 0; i < entries.length; i++) {
+      L.push(i === sel ? '<span class="sel">*' + entries[i] + '</span>' : ' ' + entries[i]);
+    }
+    L.push('');
+    L.push('Use the ↑ and ↓ keys to select which entry is highlighted.');
+    L.push('Press enter to boot the selected OS.');
+    L.push(auto ? 'The highlighted entry will be executed automatically in ' + cd + 's.'
+                : '<span class="dim">timeout canceled — take your time.</span>');
+    s.innerHTML = L.join('\n');
+  }
+  function startGrub() {
+    phase = 'grub'; sel = 0; cd = 5; auto = true;
+    document.body.classList.add('booting');
+    hint.textContent = 'click = skip boot';
+    clear();
+    renderGrub();
+    later(function tick() {
+      if (phase !== 'grub' || !auto) return;
+      cd--;
+      if (cd <= 0) { boot(0); return; }
+      renderGrub();
+      later(tick, 1000);
+    }, 1000);
+  }
+  function grubKey(e) {
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      auto = false;
+      sel = (sel + (e.key === 'ArrowDown' ? 1 : entries.length - 1)) % entries.length;
+      renderGrub();
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      boot(sel);
+    }
+  }
+
+  // ---------- boot ----------
+  function boot(idx) {
+    clearTimers();
+    if (idx === 2) { startMemtest(); return; }
+    phase = 'kernel';
+    var recovery = idx === 1;
+    add("Booting '" + entries[idx] + "'...");
+    later(function () { clear(); kernelLines(recovery); }, 550);
+  }
+
+  function kernelLines(recovery) {
+    var K = [
+      '[    0.000000] Linux version ' + VER + ' (pkow@pkowwww) (gcc 15.1.1) #1 SMP PREEMPT_DYNAMIC',
+      '[    0.000000] Command line: BOOT_IMAGE=/vmlinuz root=UUID=2026-12-24 quiet',
+      '[    0.036214] ACPI: Early table checksum verification disabled',
+      '[    0.114802] ACPI: compositor table found, applying snow overlay policy',
+      '[    0.284137] smpboot: 1 compositor core online, budget 300 snowflakes/s',
+      '[    0.451690] pci: routed snowfall through the gpu overlay plane',
+      '[    0.613255] evdev: dragged windows tracked as /devices/virtual/input/input3',
+      '[    0.742119] EXT4-fs (sda1): mounted /home/pkowwww/projects',
+      '[    0.908374] mangosnow: module loaded — wind 12 px/s, melt 300 s, layer overlay',
+      '[    1.105542] sundial: yt-dlp is fresh, ffmpeg attached, mpris registered',
+      '[    1.296318] sundial: theme colors extracted from the cover art',
+      '[    1.468205] zigram: libtdjson.so loaded, api credentials not committed (verified)',
+      '[    1.601836] zigram: dear imgui + sdl3 gpu renderer initialized',
+      '[    1.754290] ferrolys: piston-meta reachable, concurrent downloads armed',
+      '[    1.899671] ferrolys: note — game launch still in development, as designed',
+      '[    2.017444] random: crng init done (entropy source: vibes)'
+    ];
+    var SD = [
+      '<span class="ok">[  OK  ]</span> Started mangosnow.service — snow overlay daemon',
+      '<span class="ok">[  OK  ]</span> Started sundial.service — youtube music client',
+      '<span class="ok">[  OK  ]</span> Started zigram.service — native telegram client',
+      '<span class="ok">[  OK  ]</span> Started ferrolys.service — minecraft launcher (early dev)',
+      '<span class="ok">[  OK  ]</span> Reached target pkowwww.target'
+    ];
+    if (recovery) {
+      SD.push('[    2.301256] fsck: /dev/sda1 clean — 4 projects, 0 unfinished');
+      SD.push('[    2.412009] systemd[1]: dropping to maintenance shell');
+    }
+    var t = 0;
+    K.forEach(function (m) {
+      t += 40 + Math.random() * 90;
+      var ts = m.slice(0, m.indexOf(']') + 1);
+      var html = '<span class="ts">' + ts + '</span>' + m.slice(ts.length);
+      later(function () { add(html); }, t);
+    });
+    SD.forEach(function (m) {
+      t += 130 + Math.random() * 120;
+      var html = m.indexOf('OK') !== -1
+        ? m
+        : '<span class="ts">' + m.slice(0, m.indexOf(']') + 1) + '</span>' + m.slice(m.indexOf(']') + 1);
+      later(function () { add(html); }, t);
+    });
+    later(function () {
+      if (recovery) {
+        user = 'root'; root = true; kbd.value = '';
+        motd(true);
+      } else {
+        phase = 'login'; stage = 'login'; kbd.value = '';
+        document.body.classList.remove('booting');
+        clear();
+        add('&nbsp;');
+        add('Welcome to pkowwww linux ' + VER + ' (tty1)');
+        add('&nbsp;');
+        newInput();
+      }
+    }, t + 650);
+  }
+
+  // ---------- memtest ----------
+  function startMemtest() {
+    phase = 'memtest';
+    hint.textContent = 'esc — back to grub';
+    clear();
+    add('memtest86+ 7.20 (pkowwww edition)');
+    add('&nbsp;');
+    add('CPU: your browser js engine, 1 thread');
+    add('L1/L2/L3 cache: vibes, vibes, vibes');
+    add('Pattern: snowflakes (deterministic)');
+    add('&nbsp;');
+    var bar = add('[' + '.'.repeat(30) + ']   0%');
+    var p = 0;
+    var iv = setInterval(function () {
+      if (phase !== 'memtest') { clearInterval(iv); return; }
+      p = Math.min(100, p + Math.ceil(Math.random() * 7));
+      var f = Math.round(p * 30 / 100);
+      bar.textContent = '[' + '#'.repeat(f) + '.'.repeat(30 - f) + ']  ' + p + '%';
+      s.scrollTop = s.scrollHeight;
+      if (p >= 100) {
+        clearInterval(iv);
+        add('&nbsp;');
+        add('<span class="ok">pass complete: 0 errors — memory is fine, vibes stable</span>');
+        add('<span class="dim">press esc (or click) to return to grub</span>');
+      }
+    }, 140);
+  }
+  function grubBack() {
+    clearTimers();
+    startGrub();
+  }
+
+  // ---------- shell ----------
+
+  function submit() {
+    var v = kbd.value;
+    if (phase === 'login') {
+      if (stage === 'login') {
+        var name = v.trim() || 'pkowwww';
+        freezeIL('<span class="ok">pkowwww login:</span> ' + esc(name) + (v.trim() ? '' : ' <span class="dim">(auto)</span>'));
+        user = name; root = false;
+        stage = 'password'; kbd.value = ''; newInput();
+      } else {
+        freezeIL('<span class="ok">password:</span> ' + '*'.repeat(v.length));
+        kbd.value = '';
+        motd(false);
+      }
+      return;
+    }
+    freezeIL(promptHTML() + esc(v));
+    if (v.trim()) { hist.push(v.trim()); }
+    hi = hist.length;
+    kbd.value = '';
+    run(v.trim());
+    newInput();
+  }
+
+  function neofetch() {
+    var art = [
+      '        .--.        ',
+      '       |o_o |       ',
+      '       |:_/ |       ',
+      '      //   \\ \\      ',
+      '     (|     | )     ',
+      "    /'\_   _/`\\     ",
+      '    \\___)=(___/      '
+    ];
+    var info = [
+      '<span class="ok">' + esc(user) + '</span>@<span class="ok">pkowwww</span>',
+      '<span class="dim">-------------------------</span>',
+      '<span class="ok">OS:</span> pkowwww linux ' + VER + ' x86_64',
+      '<span class="ok">Kernel:</span> ' + VER + ' (mainline, dec 20 2026)',
+      '<span class="ok">Uptime:</span> ' + uptimeStr() + ' (real)',
+      '<span class="ok">Shell:</span> fakesh 1.0',
+      '<span class="ok">Resolution:</span> ' + innerWidth + 'x' + innerHeight + ' (real)',
+      '<span class="ok">Terminal:</span> your browser, tty1',
+      '<span class="ok">CPU:</span> vibes core (1) @ 300 snowflakes/s',
+      '<span class="ok">Memory:</span> ' + hist.length + ' commands held / ∞'
+    ];
+    for (var i = 0; i < Math.max(art.length, info.length); i++) {
+      add(esc(art[i] || ' '.repeat(20)) + '  ' + (info[i] || ''));
+    }
+  }
+
+  var CMDS = {
+    help: function () {
+      [
+        'commands:',
+        '  help              this list',
+        '  whoami            who are you again?',
+        '  uname -a          kernel info (7.4 — fresh mainline from kernel.org)',
+        '  ls · cd · pwd     look around the fake filesystem',
+        '  cat <file>        README.md, about.txt, <project>/README.md, LICENSE',
+        '  tree              the whole bio as a tree',
+        '  open <target>     real repos in a new tab: github, mangosnow, sundial, zigram, ferrolys',
+        '  neofetch          system info (uptime and resolution are real)',
+        '  date · uptime     real time, real uptime',
+        '  history           what you typed so far',
+        '  clear             wipe the screen (also ctrl+l)',
+        '  echo <text>       say something back',
+        '  reboot            watch the boot again',
+        '  poweroff          dramatic shutdown',
+        '  sudo · rm · vim   try them. or don’t.'
+      ].forEach(function (l) { add(l); });
+    },
+    whoami: function () { add(esc(user)); },
+    uname: function () {
+      add('Linux pkowwww ' + VER + ' #1 SMP PREEMPT_DYNAMIC x86_64 GNU/Linux');
+      add('<span class="dim">mainline 7.4 from kernel.org, released dec 20 2026 — not a fossil like 6.12</span>');
+    },
+    pwd: function () { add('/home/' + esc(user) + (cwd === '~' ? '' : '/' + cwd.slice(2))); },
+    ls: function (rest) {
+      var t = (rest || '').replace(/\/+$/, '').trim();
+      if (!t || t === '.' || t === '~') {
+        if (cwd === '~') add('<span class="dir">mangosnow/</span>  <span class="dir">sundial/</span>  <span class="dir">zigram/</span>  <span class="dir">ferrolys/</span>  README.md  about.txt');
+        else add('README.md  LICENSE  <span class="dir">src/</span>');
+        return;
+      }
+      var p = PROJ[t.toLowerCase()];
+      if (p && cwd === '~') add('README.md  LICENSE  <span class="dir">src/</span>');
+      else if (t === 'src') add('(the real sources live on github — try: open ' + (cwd === '~' ? 'mangosnow' : cwd.slice(2)) + ')');
+      else add('ls: cannot access ' + esc(t) + ': no such file or directory');
+    },
+    cd: function (rest) {
+      var t = (rest || '').trim();
+      if (!t || t === '~' || t === '..' || t === '/home/' + user) { cwd = '~'; return; }
+      var m = t.replace(/^~\//, '').replace(/\/+$/, '').toLowerCase();
+      if (PROJ[m] && cwd === '~') { cwd = '~/' + m; return; }
+      if (cwd !== '~' && (t === '../' || t === '../..')) { cwd = '~'; return; }
+      add('cd: ' + esc(t) + ': no such directory (home has: mangosnow, sundial, zigram, ferrolys)');
+    },
+    cat: function (rest) {
+      var t = (rest || '').trim().replace(/^~\//, '');
+      if (!t) { add('cat: missing operand'); return; }
+      var proj = null, file = t;
+      var m = t.match(/^([a-z]+)\/(.+)$/i);
+      if (m) { proj = m[1]; file = m[2]; }
+      else if (cwd !== '~') { proj = cwd.slice(2); file = t; }
+      if (proj) {
+        var p = PROJ[proj.toLowerCase()];
+        if (!p) { add('cat: ' + esc(t) + ': no such file or directory'); return; }
+        if (/^README(\.md)?$/i.test(file)) { p.lines.forEach(function (l) { add(l); }); add('<span class="dim">' + p.lic + '</span>'); return; }
+        if (/^LICENSE$/i.test(file)) { add(p.lic); return; }
+        add('cat: ' + esc(t) + ': no such file or directory');
+        return;
+      }
+      if (cwd === '~') {
+        if (/^README\.md$/i.test(t)) { add(TREE_HTML); return; }
+        if (/^about\.txt$/i.test(t)) {
+          add('pkow — i build small desktop apps for linux: c, rust, zig.');
+          add('mostly wayland things, kept minimal on purpose.');
+          add('this whole site is one html file pretending to boot.');
+          return;
+        }
+        if (/^LICENSE$/i.test(t)) {
+          add('four repos, two licenses: mit — mangosnow, sundial; apache-2.0 — zigram, ferrolys.');
+          add('cat <project>/LICENSE for the right one.');
+          return;
+        }
+      }
+      add('cat: ' + esc(t) + ': no such file or directory');
+    },
+    tree: function () { add(TREE_HTML); },
+    open: function (rest) {
+      var t = (rest || '').trim().toLowerCase();
+      var url = OPEN[t];
+      if (!url) { add('open: unknown target — try: ' + Object.keys(OPEN).join(' | ')); return; }
+      add('opening ' + esc(url.replace('https://', '')) + ' ...');
+      var w = window.open(url, '_blank', 'noopener');
+      if (!w) add('<span class="dim">popup blocked? here: <a href="' + url + '" target="_blank" rel="noopener">' + url + '</a></span>');
+    },
+    neofetch: function () { neofetch(); },
+    fastfetch: function () { neofetch(); },
+    date: function () { add(esc(new Date().toString())); },
+    uptime: function () { add(uptimeStr() + ' (real)'); },
+    echo: function (rest) { add(esc(rest) || '&nbsp;'); },
+    clear: function () { clear(); },
+    history: function () { hist.forEach(function (h, i) { add('  ' + (i + 1) + '  ' + esc(h)); }); if (!hist.length) add('<span class="dim">(empty — you just got here)</span>'); },
+    reboot: function () { location.reload(); },
+    poweroff: function () {
+      phase = 'halted';
+      ['mangosnow.service', 'sundial.service', 'zigram.service', 'ferrolys.service'].forEach(function (svc, i) {
+        later(function () { add('<span class="ok">[  OK  ]</span> Stopped ' + svc); }, 170 * (i + 1));
+      });
+      later(function () { add('<span class="ok">[  OK  ]</span> Reached target poweroff'); }, 750);
+      later(function () { add('reboot: System halted'); }, 1000);
+      later(function () {
+        clear();
+        add('<div class="center"><a href="#" id="pon">[ power on ]</a></div>');
+        document.getElementById('pon').addEventListener('click', function (ev) { ev.preventDefault(); location.reload(); });
+      }, 1400);
+    },
+    sudo: function () { add('sudo: ' + esc(user) + ' is not in the sudoers file. this incident will be reported to /dev/null'); },
+    rm: function (rest) {
+      if ((rest || '').indexOf('/') !== -1) add('rm: refusing to touch /. the filesystem is 100% vibes and hosts this entire site.');
+      else add('rm: read-only filesystem — nothing can be deleted here, unlike my free time');
+    },
+    apt: function () { add('apt: this system ships frozen at build time. nothing to install. try: help'); },
+    pacman: function () { add('pacman: wrong distro. this one boots vibes only. try: help'); },
+    vim: function () { add('vim: the tty is read-only. the code lives on github — try: open mangosnow'); },
+    nano: function () { add('nano: the tty is read-only. the code lives on github — try: open sundial'); },
+    emacs: function () { add('emacs: nice try, it would never fit in this html file.'); },
+    htop: function () { add('htop: overkill for one vibe-core. try: neofetch'); },
+    git: function () { add('git: on the real machine — yes. here everything is committed and nothing is broken (allegedly).'); },
+    exit: function () { add('there is no escape from tty1. try: reboot'); },
+    logout: function () { add('logout: session belongs to the browser tab now. try: reboot'); },
+    quit: function () { add('quit: fakesh has no quit, only vibes.'); }
+  };
+
+  function run(line) {
+    if (!line) return;
+    var toks = line.split(/\s+/);
+    var c = toks[0].toLowerCase();
+    var rest = toks.slice(1).join(' ');
+    var f = CMDS[c];
+    if (f) f(rest, toks);
+    else {
+      add('fakesh: ' + esc(c) + ': command not found');
+      add('<span class="dim">hint: type help</span>');
+    }
+  }
+
+  function complete() {
+    var v = kbd.value;
+    var parts = v.split(' ');
+    var last = parts[parts.length - 1];
+    var cands;
+    if (parts.length <= 1) {
+      cands = Object.keys(CMDS).filter(function (c) { return c.indexOf(last) === 0; });
+    } else if (parts[0].toLowerCase() === 'open') {
+      cands = Object.keys(OPEN).filter(function (c) { return c.indexOf(last.toLowerCase()) === 0; });
+    } else {
+      var names = (cwd === '~') ? ['README.md', 'about.txt', 'mangosnow/', 'sundial/', 'zigram/', 'ferrolys/'] : ['README.md', 'LICENSE', 'src/'];
+      cands = names.filter(function (n) { return n.toLowerCase().indexOf(last.toLowerCase()) === 0; });
+    }
+    if (!cands.length) return;
+    if (cands.length === 1) {
+      parts[parts.length - 1] = cands[0];
+      kbd.value = parts.join(' ');
+      if (parts.length === 1) kbd.value += ' ';
+      renderIL();
+    } else {
+      add(promptHTML() + esc(v));
+      add('<span class="dim">' + esc(cands.join('  ')) + '</span>');
+      renderIL();
+    }
+  }
+
+  // ---------- events ----------
+  document.addEventListener('keydown', function (e) {
+    if (phase === 'grub') { grubKey(e); return; }
+    if (phase === 'memtest') { if (e.key === 'Escape') grubBack(); return; }
+    if (phase === 'halted') return;
+    if ((phase === 'kernel' || phase === 'init') && !e.ctrlKey && !e.metaKey) { skipBoot(); return; }
+    if ((phase === 'shell' || phase === 'login') && !e.ctrlKey && !e.metaKey && !e.altKey && e.key && e.key.length === 1 && document.activeElement !== kbd) {
+      kbd.value += e.key;
+      renderIL();
+      return;
+    }
+    if (e.ctrlKey && (e.key === 'l' || e.key === 'L')) { e.preventDefault(); clear(); newInput(); return; }
+    if (e.ctrlKey && e.key === 'u') { e.preventDefault(); kbd.value = ''; renderIL(); return; }
+    if (e.ctrlKey && e.key === 'c') { e.preventDefault(); add(promptHTML() + esc(kbd.value) + '^C'); kbd.value = ''; newInput(); return; }
+    if (e.key === 'Enter') { e.preventDefault(); submit(); return; }
+    if (e.key === 'Tab') { e.preventDefault(); if (phase === 'shell') complete(); return; }
+    if (e.key === 'ArrowUp') { e.preventDefault(); if (phase === 'shell' && hist.length && hi > 0) { hi--; kbd.value = hist[hi]; renderIL(); } return; }
+    if (e.key === 'ArrowDown') { e.preventDefault(); if (phase === 'shell' && hist.length) { hi = Math.min(hist.length, hi + 1); kbd.value = hist[hi] || ''; renderIL(); } return; }
+  });
+
+  kbd.addEventListener('input', function () {
+    if (phase === 'shell' || phase === 'login') renderIL();
+  });
+
+  document.addEventListener('pointerdown', function (e) {
+    if (e.target.closest && e.target.closest('a')) return;
+    try { kbd.focus({ preventScroll: true }); } catch (err) { kbd.focus(); }
+    if (phase === 'grub') { skipBoot(); return; }
+    if (phase === 'memtest') { grubBack(); return; }
+    if (phase === 'kernel' || phase === 'init' || phase === 'login') { skipBoot(); }
+  });
+
+  // ---------- go ----------
+  if (reduced) {
+    if (hint) hint.remove();
+    phase = 'shell'; stage = 'shell'; user = 'pkowwww';
+    motd(false);
+  } else {
+    startGrub();
+  }
+})();
+</script>
+
+</body>
+</html>
