@@ -33,6 +33,8 @@
   .p   { color: #79c0ff; }
   .dir { color: #79c0ff; font-weight: bold; }
   .center { text-align: center; }
+  .vadd { color: #3fb950; }
+  .vtui { border: 1px solid #333; padding: 10px 14px; margin: 6px 0; }
   a { color: #79c0ff; text-decoration: none; }
   a:hover { text-decoration: underline; }
   a:focus-visible { outline: 1px dashed #79c0ff; }
@@ -184,7 +186,7 @@ github: https://github.com/pkowwww
   function motd(recovery) {
     clear();
     add('Welcome to pkowwww linux ' + VER + ' (tty1)' + (recovery ? ' — recovery mode' : ''));
-    add('last login: dec 24 20:26 on tty1 (freshly renamed account)');
+    add('last login: dec 24 20:26 on tty1');
     add('&nbsp;');
     if (recovery) add('maintenance shell: everything works, nothing is actually broken.');
     add('type <span class="ok">help</span> — or just <span class="ok">ls</span> around.');
@@ -366,7 +368,7 @@ github: https://github.com/pkowwww
     hi = hist.length;
     kbd.value = '';
     run(v.trim());
-    newInput();
+    if (phase === 'shell' && stage === 'shell') newInput();
   }
 
   function neofetch() {
@@ -383,10 +385,10 @@ github: https://github.com/pkowwww
       '<span class="ok">' + esc(user) + '</span>@<span class="ok">pkowwww</span>',
       '<span class="dim">-------------------------</span>',
       '<span class="ok">OS:</span> pkowwww linux ' + VER + ' x86_64',
-      '<span class="ok">Kernel:</span> ' + VER + ' (mainline, dec 20 2026)',
-      '<span class="ok">Uptime:</span> ' + uptimeStr() + ' (real)',
+      '<span class="ok">Kernel:</span> ' + VER + ' (custom build)',
+      '<span class="ok">Uptime:</span> ' + uptimeStr(),
       '<span class="ok">Shell:</span> fakesh 1.0',
-      '<span class="ok">Resolution:</span> ' + innerWidth + 'x' + innerHeight + ' (real)',
+      '<span class="ok">Resolution:</span> ' + innerWidth + 'x' + innerHeight,
       '<span class="ok">Terminal:</span> your browser, tty1',
       '<span class="ok">CPU:</span> vibes core (1) @ 300 snowflakes/s',
       '<span class="ok">Memory:</span> ' + hist.length + ' commands held / ∞'
@@ -396,31 +398,67 @@ github: https://github.com/pkowwww
     }
   }
 
+  function pfetch() {
+    var rows = [
+      ['os', 'pkowwww linux ' + VER + ' x86_64'],
+      ['kernel', VER],
+      ['shell', 'fakesh 1.0'],
+      ['uptime', uptimeStr().replace(/^up /, '')],
+      ['memory', hist.length + ' commands held / ∞']
+    ];
+    add('<span class="ok">' + esc(user) + '</span>@<span class="ok">tty1</span>');
+    add('<span class="dim">---------------</span>');
+    rows.forEach(function (kv) {
+      add('  <span class="p">' + kv[0] + '</span>' + ' '.repeat(7 - kv[0].length) + ' ' + esc(kv[1]));
+    });
+  }
+
+  var FORTUNES = [
+    'it works on my machine.',
+    'there are two hard problems in computer science: cache invalidation, naming things, and off-by-one errors.',
+    'the code was working. then someone opened an issue.',
+    'it is not a bug, it is an undocumented feature.',
+    'a commit a day keeps the merge conflicts away. allegedly.',
+    'when in doubt, print it out. when still in doubt, reboot.',
+    'the snow melts, the code compiles. balance.'
+  ];
+
+  var MAN = {
+    vibe: ['vibe(1) — ai pair programmer, full-screen tui.', 'you prompt, it writes, tests pass, commit ships.', 'esc interrupts the session. the code ships anyway.'],
+    pfetch: ['pfetch(1) — minimal system info. less art, more facts.'],
+    neofetch: ['neofetch(1) — system info with ascii art. uptime and resolution are real.'],
+    ls: ['ls(1) — list the fake directory. home: four projects, README.md, about.txt.'],
+    cat: ['cat(1) — print fake files. try: cat about.txt'],
+    tree: ['tree(1) — the whole bio as one tree.'],
+    sudo: ['sudo(8) — privilege escalation. not in the sudoers file; incidents go to /dev/null.'],
+    rm: ['rm(1) — refuses politely: read-only filesystem, 100% vibes.'],
+    man: ['man(1) — the manual. you are inside it. recursion achieved.'],
+    fortune: ['fortune(6) — one line of terminal wisdom per call.'],
+    cowsay: ['cowsay(1) — a cow says your text. the cow is not negotiable.'],
+    calc: ['calc(1) — arithmetic with + - * / % ( ). numbers only.']
+  };
+
   var CMDS = {
     help: function () {
       [
         'commands:',
-        '  help              this list',
-        '  whoami            who are you again?',
-        '  uname -a          kernel info (7.4 — fresh mainline from kernel.org)',
-        '  ls · cd · pwd     look around the fake filesystem',
-        '  cat <file>        README.md, about.txt, <project>/README.md, LICENSE',
-        '  tree              the whole bio as a tree',
-        '  open <target>     real repos in a new tab: github, mangosnow, sundial, zigram, ferrolys',
-        '  neofetch          system info (uptime and resolution are real)',
-        '  date · uptime     real time, real uptime',
-        '  history           what you typed so far',
-        '  clear             wipe the screen (also ctrl+l)',
-        '  echo <text>       say something back',
-        '  reboot            watch the boot again',
-        '  poweroff          dramatic shutdown',
-        '  sudo · rm · vim   try them. or don\u2019t.'
+        '  help · man · history                          meta',
+        '  ls · cd · pwd · cat · tree · ll · grep        the fake filesystem',
+        '  pfetch · neofetch                             system info',
+        '  uname · dmesg · lsblk · free · ps · top · lsmod · env · id · hostname · tty',
+        '  ping &lt;host&gt;                                   network (sort of)',
+        '  fortune · cowsay · sl · matrix · yes · calc   fun',
+        '  vibe                                          ai pair programmer (tui)',
+        '  open &lt;target&gt;                                 real repos: github, mangosnow, sundial, zigram, ferrolys',
+        '  date · uptime · echo · clear                  basics',
+        '  sudo · rm · vim · apt · pacman · make · exit  try them. or don\u2019t.',
+        '  reboot · poweroff                             watch the boot again / dramatic shutdown'
       ].forEach(function (l) { add(l); });
     },
     whoami: function () { add(esc(user)); },
     uname: function () {
       add('Linux pkowwww ' + VER + ' #1 SMP PREEMPT_DYNAMIC x86_64 GNU/Linux');
-      add('<span class="dim">mainline 7.4 from kernel.org, released dec 20 2026 — not a fossil like 6.12</span>');
+      add('<span class="dim">custom build — gcc 15.1.1, compiled fresh on every visit</span>');
     },
     pwd: function () { add('/home/' + esc(user) + (cwd === '~' ? '' : '/' + cwd.slice(2))); },
     ls: function (rest) {
@@ -484,9 +522,9 @@ github: https://github.com/pkowwww
       if (!w) add('<span class="dim">popup blocked? here: <a href="' + url + '" target="_blank" rel="noopener">' + url + '</a></span>');
     },
     neofetch: function () { neofetch(); },
-    fastfetch: function () { neofetch(); },
+    pfetch: function () { pfetch(); },
     date: function () { add(esc(new Date().toString())); },
-    uptime: function () { add(uptimeStr() + ' (real)'); },
+    uptime: function () { add(uptimeStr()); },
     echo: function (rest) { add(esc(rest) || '&nbsp;'); },
     clear: function () { clear(); },
     history: function () { hist.forEach(function (h, i) { add('  ' + (i + 1) + '  ' + esc(h)); }); if (!hist.length) add('<span class="dim">(empty — you just got here)</span>'); },
@@ -514,11 +552,162 @@ github: https://github.com/pkowwww
     vim: function () { add('vim: the tty is read-only. the code lives on github — try: open mangosnow'); },
     nano: function () { add('nano: the tty is read-only. the code lives on github — try: open sundial'); },
     emacs: function () { add('emacs: nice try, it would never fit in this html file.'); },
-    htop: function () { add('htop: overkill for one vibe-core. try: neofetch'); },
+    htop: function () { add('htop: overkill for one vibe-core. try: top'); },
     git: function () { add('git: on the real machine — yes. here everything is committed and nothing is broken (allegedly).'); },
     exit: function () { add('there is no escape from tty1. try: reboot'); },
     logout: function () { add('logout: session belongs to the browser tab now. try: reboot'); },
-    quit: function () { add('quit: fakesh has no quit, only vibes.'); }
+    quit: function () { add('quit: fakesh has no quit, only vibes.'); },
+
+    man: function (rest) {
+      var t = (rest || '').trim().toLowerCase();
+      if (!t) { add('what manual page do you want? try: man vibe'); return; }
+      if (!MAN[t]) { add('man: no manual entry for ' + esc(t)); return; }
+      MAN[t].forEach(function (l) { add(l); });
+    },
+    dmesg: function () {
+      [
+        '[    0.000000] Linux version ' + VER + ' (pkow@pkowwww) (gcc 15.1.1) #1 SMP PREEMPT_DYNAMIC',
+        '[    0.114802] ACPI: compositor table found, applying snow overlay policy',
+        '[    0.908374] mangosnow: module loaded — wind 12 px/s, melt 300 s, layer overlay',
+        '[    2.017444] random: crng init done (entropy source: vibes)'
+      ].forEach(function (l) {
+        add('<span class="ts">' + l.slice(0, l.indexOf(']') + 1) + '</span>' + l.slice(l.indexOf(']') + 1));
+      });
+      add('<span class="dim">dmesg: tail only — the full log scrolled by during boot</span>');
+    },
+    journalctl: function () {
+      [
+        '-- logs begin at dec 24 20:26:42 --',
+        'systemd[1]: mangosnow.service: snow melted cleanly, status=0',
+        'systemd[1]: sundial.service: heartbeat ok (music paused — nobody was listening)',
+        'systemd[1]: zigram.service: waiting for tdlib events (none yet)',
+        'systemd[1]: ferrolys.service: launch module still compiling (as designed)'
+      ].forEach(function (l) { add(l); });
+    },
+    lsblk: function () {
+      ['NAME   SIZE TYPE MOUNTPOINT',
+       'sda     20G disk',
+       '├─sda1  20G part /',
+       'sr0    1024M rom'].forEach(function (l) { add(l); });
+    },
+    free: function () {
+      ['               total        used        free      shared',
+       'mem:            999M         12M        987M          0B',
+       'swap:             0B          0B          0B'].forEach(function (l) { add(l); });
+    },
+    ps: function () {
+      ['  PID TTY          TIME CMD',
+       '    1 ?        00:00:01 systemd',
+       '   42 tty1     00:00:00 mangosnowd',
+       '   43 tty1     00:00:00 sundiald',
+       '   44 tty1     00:00:00 zigramd',
+       '   45 tty1     00:00:00 ferrolysd',
+       '   99 tty1     00:00:00 fakesh'].forEach(function (l) { add(l); });
+    },
+    top: function () {
+      [
+        'top - ' + new Date().toTimeString().slice(0, 8) + ' ' + uptimeStr() + ', 1 user,  load average: 0.03, 0.05, 0.01',
+        'tasks: 6 total, 1 running, 5 sleeping, 0 stopped, 0 zombie',
+        '%Cpu(s):  3.0 us,  1.0 sy, 96.0 id (the rest is vibes)',
+        'miB mem :  999.0 total,  987.2 free,   11.8 used',
+        '',
+        '  PID USER      PR  NI    VIRT    RES  %CPU  %MEM     TIME+ COMMAND',
+        '    1 root      20   0   1024     64   0.0   0.0   0:01.02 systemd',
+        '   42 pkowwww   20   0    512     32   3.0   0.3   0:00.42 mangosnowd',
+        '   43 pkowwww   20   0    384     24   0.0   0.0   0:00.08 sundiald',
+        '   44 pkowwww   20   0    256     16   0.0   0.0   0:00.01 zigramd'
+      ].forEach(function (l) { add(l || '&nbsp;'); });
+    },
+    kill: function (rest) {
+      var t = (rest || '').trim();
+      if (!t) { add('kill: usage: kill &lt;pid&gt; — though there is nothing here worth killing'); return; }
+      add('kill: (' + esc(t) + ') - operation not permitted (systemd said no)');
+    },
+    env: function () {
+      ['USER=' + user, 'HOME=/home/' + user, 'SHELL=/bin/fakesh', 'TERM=linux-tty1',
+       'EDITOR=github.com', 'WM=mango', 'GPU=snow-overlay'].forEach(function (l) { add(l); });
+    },
+    id: function () { add('uid=1000(' + user + ') gid=1000(' + user + ') groups=1000(' + user + '),44(video),12(dialout),9001(sudo denied)'); },
+    hostname: function () { add('pkowwww'); },
+    tty: function () { add('/dev/tty1'); },
+    lsmod: function () {
+      ['module            size  used by',
+       'mangosnow        16384  1',
+       'snowflake_km      4096  3',
+       'vibes_core       65536  999'].forEach(function (l) { add(l); });
+    },
+    ll: function () {
+      var rows = cwd === '~'
+        ? [['drwxr-xr-x', '4.0k', 'mangosnow/', 1], ['drwxr-xr-x', '4.0k', 'sundial/', 1], ['drwxr-xr-x', '4.0k', 'zigram/', 1], ['drwxr-xr-x', '4.0k', 'ferrolys/', 1], ['-rw-r--r--', ' 402', 'README.md', 0], ['-rw-r--r--', ' 257', 'about.txt', 0]]
+        : [['drwxr-xr-x', '4.0k', 'src/', 1], ['-rw-r--r--', ' 402', 'README.md', 0], ['-rw-r--r--', ' 133', 'LICENSE', 0]];
+      rows.forEach(function (r) {
+        add(r[0] + '  ' + user + ' ' + user + '  ' + r[1] + '  dec 23 20:54  ' + (r[3] ? '<span class="dir">' + r[2] + '</span>' : r[2]));
+      });
+    },
+    ping: function (rest) {
+      var host = (rest || '').trim() || 'pkowwww.github.io';
+      add('PING ' + esc(host) + ' (185.199.108.153) 56(84) bytes of data.');
+      for (var i = 1; i <= 4; i++) {
+        add('64 bytes from ' + esc(host) + ': icmp_seq=' + i + ' ttl=56 time=' + (9 + Math.random() * 9).toFixed(1) + ' ms');
+      }
+      add('--- ' + esc(host) + ' ping statistics ---');
+      add('4 packets transmitted, 4 received, 0% packet loss');
+    },
+    fortune: function () { add(FORTUNES[Math.floor(Math.random() * FORTUNES.length)]); },
+    cowsay: function (rest) {
+      var t = (rest || 'pkowwww').slice(0, 38);
+      add(' ' + '_'.repeat(t.length + 2));
+      add('&lt; ' + esc(t) + ' &gt;');
+      add(' ' + '-'.repeat(t.length + 2));
+      add('        \\   ^__^');
+      add('         \\  (oo)\\_______');
+      add('            (__)\\       )\\/\\');
+      add('                ||----w |');
+      add('                ||     ||');
+    },
+    sl: function () {
+      ['      _____===_____',
+       '  ___/  ()  ()  ()  \\___',
+       ' /   pkowwww express    \\',
+       '=o=o=o==============o=o=o='].forEach(function (l) { add(esc(l)); });
+      add('<span class="dim">you meant ls, didn\u2019t you.</span>');
+    },
+    matrix: function () {
+      var hex = '0123456789abcdef';
+      for (var i = 0; i < 12; i++) {
+        var l = '';
+        for (var j = 0; j < 48; j++) l += hex[Math.floor(Math.random() * hex.length)];
+        add('<span class="vadd">' + l + '</span>');
+      }
+      add('wake up, ' + esc(user) + '…');
+      add('<span class="dim">the matrix has you. follow the white rabbit: try tree</span>');
+    },
+    yes: function () {
+      for (var i = 0; i < 6; i++) add('y');
+      add('<span class="dim">^C  (yes: you\u2019re welcome)</span>');
+    },
+    calc: function (rest) {
+      var e = (rest || '').trim();
+      if (!e) { add('calc: usage: calc &lt;expr&gt; — numbers with + - * / % ( )'); return; }
+      if (!/^[-+*/%(). 0-9]+$/.test(e)) { add('calc: numbers only, + - * / % and parens. no letters, no vibes.'); return; }
+      try { add(esc(e) + ' = ' + Function('"use strict"; return (' + e + ')')()); }
+      catch (err) { add('calc: syntax error'); }
+    },
+    which: function (rest) {
+      var t = (rest || '').trim().toLowerCase();
+      if (!t) { add('which: missing operand'); return; }
+      if (CMDS[t]) add('/usr/bin/' + esc(t));
+      else add('which: no ' + esc(t) + ' in (/bin/fakesh, /usr/bin, /dev/vibes)');
+    },
+    mkdir: function (rest) {
+      add('mkdir: cannot create directory ' + esc((rest || '').trim() || '?') + ': read-only filesystem (nothing here is writable, including excuses)');
+    },
+    touch: function (rest) {
+      add('touch: cannot touch ' + esc((rest || '').trim() || '?') + ': read-only filesystem');
+    },
+    grep: function () { add('grep: the whole filesystem is one html file. ctrl+f does the same job, zero processes.'); },
+    make: function () { add("make: *** no rule to make target 'sense'. stop."); },
+    vibe: function (rest) { vibeStart(rest); }
   };
 
   function run(line) {
@@ -543,6 +732,8 @@ github: https://github.com/pkowwww
       cands = Object.keys(CMDS).filter(function (c) { return c.indexOf(last) === 0; });
     } else if (parts[0].toLowerCase() === 'open') {
       cands = Object.keys(OPEN).filter(function (c) { return c.indexOf(last.toLowerCase()) === 0; });
+    } else if (parts[0].toLowerCase() === 'man' || parts[0].toLowerCase() === 'which') {
+      cands = Object.keys(CMDS).filter(function (c) { return c.indexOf(last.toLowerCase()) === 0; });
     } else {
       var names = (cwd === '~') ? ['README.md', 'about.txt', 'mangosnow/', 'sundial/', 'zigram/', 'ferrolys/'] : ['README.md', 'LICENSE', 'src/'];
       cands = names.filter(function (n) { return n.toLowerCase().indexOf(last.toLowerCase()) === 0; });
@@ -560,11 +751,220 @@ github: https://github.com/pkowwww
     }
   }
 
+  // ---------- vibe (ai pair programmer tui) ----------
+  var vEl = null, vStage = '', vT = [], vPrompt = '', vPlan = null, vShown = 0, vStatus = '', vFrame = 0;
+  var SPIN = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
+  var VIBES = ['reading the repo…', 'planning changes…', 'picking the right vibes…', 'compacting history…', 'rereading the diff…', 'summarizing everything…'];
+  function laterV(fn, ms) { vT.push(setTimeout(fn, ms || 0)); }
+  function clearV() { vT.forEach(clearTimeout); vT = []; }
+
+  function vibeStart(arg) {
+    phase = 'vibe';
+    vStage = 'ask';
+    vPrompt = (arg || '').trim();
+    clear();
+    var w = add('<div class="vtui"></div>');
+    vEl = w.querySelector('.vtui') || w;
+    if (vPrompt) { vPlan = vibePlan(vPrompt); vibeThink(); return; }
+    vibeRender();
+    try { kbd.focus({ preventScroll: true }); } catch (err) { kbd.focus(); }
+  }
+
+  function vibePlan(p) {
+    p = p.toLowerCase();
+    if (/game|snake|arcade|rogue|tetris/.test(p)) {
+      return { file: 'src/snake.rs', lines: [
+        '// ai generated — reviewed by vibes only',
+        'struct Snake { body: Vec<(i32, i32)>, dir: Dir, munchies: u32 }',
+        '',
+        'impl Snake {',
+        '    fn step(&mut self) {',
+        '        let head = self.body[0] + self.dir.delta();',
+        '        self.body.insert(0, head);',
+        '        self.munchies += self.ate() as u32;',
+        '    }',
+        '}',
+        '',
+        'fn main() { snake.step(); snake.step(); /* ship it */ }'
+      ] };
+    }
+    if (/html|site|page|web|blog|landing/.test(p)) {
+      return { file: 'index.html', lines: [
+        '<!doctype html>',
+        '<title>the mvp</title>',
+        '<h1>it works. probably.</h1>',
+        '<button onclick="location.reload()">fix</button>',
+        '<!-- css happens in production -->',
+        '<!-- deploy scheduled: friday 17:59 -->'
+      ] };
+    }
+    if (/zig|telegram|tdlib|client/.test(p)) {
+      return { file: 'src/main.zig', lines: [
+        'const std = @import("std");',
+        '',
+        'pub fn main() !void {',
+        '    var gpa = std.heap.GeneralPurposeAllocator(.{}){};',
+        '    defer _ = gpa.deinit();',
+        '    const out = std.io.getStdOut().writer();',
+        '    try out.print("zigram, but ai\\n", .{});',
+        '}'
+      ] };
+    }
+    if (/snow|mango|overlay|\bc\b/.test(p)) {
+      return { file: 'snow.c', lines: [
+        '#include "snow.h"',
+        '',
+        'int main(void) {',
+        '    snow_ctx *ctx = snow_init(SNOW_OVERLAY | SNOW_WIND);',
+        '    for (;;) snow_flake(ctx, rand() % 300);',
+        '    /* unreachable — like free time */',
+        '}'
+      ] };
+    }
+    return { file: 'src/main.rs', lines: [
+      '// prompt understood. probably.',
+      'fn main() {',
+      '    println!("shipping: 80% done");',
+      '    println!("the remaining 20% is vibes");',
+      '}'
+    ] };
+  }
+
+  function vibeRender() {
+    if (!vEl) return;
+    var h = [];
+    h.push('<span class="dim">vibe 1.0 — ai pair programmer · esc interrupts</span>');
+    if (vStage !== 'ask' && vPrompt) h.push('<span class="dim">prompt: ' + esc(vPrompt) + '</span>');
+    h.push('');
+    if (vStage === 'ask') {
+      h.push('<span class="ok">❯</span> what do we build?');
+      h.push('<span class="ok">&gt;</span> ' + esc(kbd.value) + '<span class="cursor">█</span>');
+      h.push('');
+      h.push('<span class="dim">enter — ship it · empty prompt — chicken out</span>');
+    } else if (vStage === 'think') {
+      h.push('<span class="ok">' + SPIN[vFrame % SPIN.length] + '</span> ' + esc(vStatus || 'thinking…'));
+    } else if (vStage === 'code') {
+      h.push('<span class="ok">✳</span> writing code — ' + esc(vPlan.file) + ' <span class="dim">+' + vPlan.lines.length + ' −0</span>');
+      h.push('');
+      for (var i = 0; i < vShown; i++) h.push('<span class="vadd">+ ' + esc(vPlan.lines[i]) + '</span>');
+    } else if (vStage === 'test') {
+      h.push('<span class="ok">✳</span> running tests…');
+      h.push('');
+      h.push('test it_compiles ... <span class="ok">ok</span>');
+      h.push('test it_runs ... <span class="ok">ok</span>');
+      h.push('test it_vibes ... <span class="ok">ok</span>');
+      h.push('test humans_review ... <span class="dim">ignored (nobody)</span>');
+      h.push('');
+      h.push('result: <span class="ok">ok</span> · 3 passed · 1 ignored · 0.42s');
+    } else if (vStage === 'done') {
+      h.push('<span class="ok">✻</span> shipped.');
+      h.push('');
+      h.push(esc(vPlan.file) + ' · <span class="vadd">+' + vPlan.lines.length + '</span> · 1 file changed');
+      h.push('<span class="dim">commit msg: feat: ' + esc(vPrompt.toLowerCase().slice(0, 40)) + ' (ai wrote it, human watched)</span>');
+      h.push('');
+      h.push('<span class="dim">enter — back to the shell</span>');
+    }
+    vEl.innerHTML = h.join('\n');
+    s.scrollTop = s.scrollHeight;
+  }
+
+  function vibeThink() {
+    vStage = 'think';
+    vStatus = 'thinking…';
+    vibeRender();
+    var msgs = VIBES.slice();
+    var step = function () {
+      if (!msgs.length) { vibeCode(); return; }
+      vStatus = msgs.shift();
+      vFrame++;
+      vibeRender();
+      laterV(step, 420 + Math.random() * 280);
+    };
+    laterV(step, 500);
+  }
+
+  function vibeCode() {
+    vStage = 'code';
+    vShown = 0;
+    var step = function () {
+      if (vShown >= vPlan.lines.length) { vibeTest(); return; }
+      vShown++;
+      vibeRender();
+      laterV(step, 90 + Math.random() * 90);
+    };
+    laterV(step, 200);
+  }
+
+  function vibeTest() {
+    vStage = 'test';
+    vibeRender();
+    laterV(vibeDone, 1400);
+  }
+
+  function vibeDone() {
+    vStage = 'done';
+    vibeRender();
+  }
+
+  function vibeKey(e) {
+    if (e.key === 'Escape' || (e.ctrlKey && e.key === 'c')) {
+      e.preventDefault();
+      vibeExit('✻ interrupted — shipping anyway. that is the vibe.');
+      return;
+    }
+    if (e.ctrlKey && e.key === 'u') {
+      e.preventDefault();
+      if (vStage === 'ask') { kbd.value = ''; vibeRender(); }
+      return;
+    }
+    if (e.key === 'Tab') { e.preventDefault(); return; }
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (vStage === 'ask') {
+        vPrompt = kbd.value.trim();
+        kbd.value = '';
+        if (!vPrompt) { vibeExit('empty prompt — no prompt, no vibes. exiting.'); return; }
+        vPlan = vibePlan(vPrompt);
+        vibeThink();
+      } else if (vStage === 'done') {
+        vibeExit(null);
+      }
+      return;
+    }
+    if (vStage === 'ask' && document.activeElement !== kbd) {
+      if (e.key === 'Backspace') {
+        e.preventDefault();
+        kbd.value = kbd.value.slice(0, -1);
+        vibeRender();
+        return;
+      }
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key && e.key.length === 1) {
+        kbd.value += e.key;
+        vibeRender();
+      }
+    }
+  }
+
+  function vibeExit(note) {
+    clearV();
+    phase = 'shell';
+    stage = 'shell';
+    if (note && vEl) {
+      var d = document.createElement('div');
+      d.textContent = note;
+      vEl.appendChild(d);
+    }
+    vEl = null;
+    add('<span class="dim">back to the shell — nothing was actually committed.</span>');
+    newInput();
+  }
+
   // ---------- events ----------
   document.addEventListener('keydown', function (e) {
     if (phase === 'grub') { grubKey(e); return; }
     if (phase === 'memtest') { if (e.key === 'Escape') grubBack(); return; }
     if (phase === 'halted') return;
+    if (phase === 'vibe') { vibeKey(e); return; }
     if ((phase === 'kernel' || phase === 'init') && !e.ctrlKey && !e.metaKey) { skipBoot(); return; }
     if ((phase === 'shell' || phase === 'login') && !e.ctrlKey && !e.metaKey && !e.altKey && e.key && e.key.length === 1 && document.activeElement !== kbd) {
       kbd.value += e.key;
@@ -582,6 +982,7 @@ github: https://github.com/pkowwww
 
   kbd.addEventListener('input', function () {
     if (phase === 'shell' || phase === 'login') renderIL();
+    if (phase === 'vibe' && vStage === 'ask') vibeRender();
   });
 
   document.addEventListener('pointerdown', function (e) {
@@ -604,4 +1005,4 @@ github: https://github.com/pkowwww
 </script>
 
 </body>
-</html>
+</html> 
